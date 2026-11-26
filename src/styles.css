@@ -225,3 +225,13 @@ textarea{display:block;width:100%;min-height:100px;border:1px solid #cdd8cc;bord
 }
 .view-navigation {margin-bottom: 18px;}
 .view-navigation .nav.active {font-weight: 800;}
+
+.points-control { display: grid; gap: 6px; }
+.points-stepper { display: flex; width: 150px; }
+.points-stepper input { width: 110px; min-width: 0; border-radius: 8px 0 0 8px; appearance: textfield; -moz-appearance: textfield; }
+.points-stepper input::-webkit-inner-spin-button,
+.points-stepper input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.points-arrows { display: grid; width: 40px; }
+.points-arrows button { padding: 2px 10px; border: 1px solid var(--line, #cad5d0); border-radius: 0; font-size: 12px; }
+.points-arrows button:first-child { border-radius: 0 8px 0 0; }
+.points-arrows button:last-child { border-radius: 0 0 8px 0; }

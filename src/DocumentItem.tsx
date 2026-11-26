@@ -1,3 +1,4 @@
+import PointsInput from './PointsInput';
 import {AdditionalEvidence} from './AdditionalEvidence';
 import {uploadPdf} from './uploadPdf';
 import {useEffect, useState} from 'react';
@@ -44,7 +45,9 @@ export default function DocumentItem({
 
   async function saveClaim() {
     if (claim === null) return;
-    if (!claim.trim()) throw Error('Enter the points you want to claim.');
+    if (!claim.trim() || !Number.isInteger(Number(claim)) || Number(claim) < 0 || Number(claim) > item.maxPoints) {
+      throw Error(`Enter a whole number between 0 and ${item.maxPoints}.`);
+    }
     const updated = await api(route('claim'), {action: 'claim', points: Number(claim)});
     onSave(updated);
     setClaim(null);
@@ -232,7 +235,7 @@ export default function DocumentItem({
     .reverse()
     .find(row => row.evidenceId);
 
-  // Keep genuine assessment inputs, but remove manual points.
+  // Render the point selector separately from technical assessment inputs.
   const technicalFields = (item.fields || []).filter(
     (field: D) =>
       !['answer', 'claimedPoints'].includes(field.id)
@@ -288,11 +291,10 @@ export default function DocumentItem({
       </div>
 
       <div className="actions">
-        {item.maxPoints !== undefined && <label>Points to claim
-          <input type="number" min={0} max={item.maxPoints} step={1}
-            disabled={locked || busy || project.deleting}
-            value={claim ?? claimValue} onChange={event => setClaim(event.target.value)}/>
-        </label>}
+        {item.maxPoints !== undefined && <PointsInput
+          max={item.maxPoints} value={claim ?? claimValue}
+          disabled={locked || busy || project.deleting}
+          onChange={setClaim} />}
         {claim !== null && <button type="button" className="secondary"
           disabled={locked || busy || project.deleting}
           onClick={async () => {
@@ -474,8 +476,8 @@ export default function DocumentItem({
       <small>
         * Required evidence. Where alternative pathways
         are listed, complete the common evidence and one
-        applicable pathway. Points follow the configured
-        scoring rules.
+        applicable pathway. Select your points within the maximum shown,
+        then save points or save the category. Required evidence and scoring rules still apply.
       </small>
 
       {error && (
@@ -487,7 +489,7 @@ export default function DocumentItem({
       {message && <p role="status">{message}</p>}
 
       {dirty && (
-        <p className="pending">Unsaved document entry</p>
+        <p className="pending">Unsaved changes</p>
       )}
 
       <button

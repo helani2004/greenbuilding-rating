@@ -1,3 +1,4 @@
+import PointsInput from './PointsInput';
 import OnlineSession from './OnlineSession';
 import ReportPanel from './ReportPanel';
 import {uploadPdf} from './uploadPdf';
@@ -262,9 +263,9 @@ function itemForm(item:D,credit:boolean){if (item.documentOptions?.length) {
   >
     {item.intent}
   </p>
-)}</div><span className={item.achieved?'status achieved':'status'}>{credit?`Points contested: ${item.points} / ${item.maxPoints}`:item.achieved?'Prerequisite achieved':saved?'Prerequisite not achieved':'Not completed'}</span></div><fieldset disabled={disabled} className="assessment-fields"><div className="input-fields">{(item.fields||[{id:'answer',label:'Requirement met?',type:'yesno',required:true}]).map((f:D)=><label key={f.id}>{f.label}{f.unit?` (${f.unit})`:''}{f.required?' *':''}{f.type==='yesno'||f.type==='select'?<select value={values[f.id]??''} onChange={e=>edit(item.id,f.id,e.target.value)}><option value="">Choose an answer</option>{(f.type==='yesno'?['yes','no']:f.options||[]).map((o:string)=><option key={o} value={o}>{o==='yes'?'Yes':o==='no'?'No':o}</option>)}</select>:<input type={f.type==='number'?'number':'text'} step="any" value={values[f.id]??''} onChange={e=>edit(item.id,f.id,e.target.value)}/>}</label>)}</div>{credit && <label>Points to claim<input type="number" min={0} max={item.maxPoints} step={1}
+)}</div><span className={item.achieved?'status achieved':'status'}>{credit?`Points contested: ${item.points} / ${item.maxPoints}`:item.achieved?'Prerequisite achieved':saved?'Prerequisite not achieved':'Not completed'}</span></div><fieldset disabled={disabled} className="assessment-fields"><div className="input-fields">{(item.fields||[{id:'answer',label:'Requirement met?',type:'yesno',required:true}]).map((f:D)=><label key={f.id}>{f.label}{f.unit?` (${f.unit})`:''}{f.required?' *':''}{f.type==='yesno'||f.type==='select'?<select value={values[f.id]??''} onChange={e=>edit(item.id,f.id,e.target.value)}><option value="">Choose an answer</option>{(f.type==='yesno'?['yes','no']:f.options||[]).map((o:string)=><option key={o} value={o}>{o==='yes'?'Yes':o==='no'?'No':o}</option>)}</select>:<input type={f.type==='number'?'number':'text'} step="any" value={values[f.id]??''} onChange={e=>edit(item.id,f.id,e.target.value)}/>}</label>)}</div>{credit && <PointsInput max={item.maxPoints}
   value={values.claimedPoints ?? item.points ?? 0}
-  onChange={e=>edit(item.id,'claimedPoints',e.target.value)}/></label>}
+  disabled={disabled} onChange={value=>edit(item.id,'claimedPoints',value)}/>}
 <label>Supporting document {item.evidenceRequired===false?'(optional)':'(required for achievement)'}<input key={saved?.savedAt||'initial'} type="file" accept="application/pdf,.pdf" onChange={e=>{const file=e.target.files?.[0];if(file){setFiles(old=>({...old,[item.id]:file}));setMessage('');}}}/>{files[item.id]&&<small>Pending: {files[item.id].name}</small>}{saved?.evidenceName&&<a className="evidence" href={`/api/projects/${project.id}/evidence/${saved.evidenceId}`}>Download saved: {saved.evidenceName}</a>}</label><button type="button" className="secondary" onClick={()=>void save(item.id)}>Save</button></fieldset>
 <AdditionalEvidence route={`/projects/${project.id}/document-entries/${item.id}`} disabled={disabled || project.deleting} onSave={onSave}/>
 {Object.entries(saved?.documents || {}).map(([id, entry]) => {
