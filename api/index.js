@@ -26,15 +26,37 @@ function fail(message, status = 400) {
 }
 
 function config() {
-  const url = process.env.SUPABASE_URL?.replace(/\/$/, '');
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  const anon = process.env.SUPABASE_ANON_KEY;
+  const rawUrl = process.env.SUPABASE_URL?.trim();
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  const anon = process.env.SUPABASE_ANON_KEY?.trim();
 
-  if (!url || !key || !anon) {
+  if (!rawUrl || !key || !anon) {
     fail('Add all three Supabase variables in Vercel.', 503);
   }
 
-  return { url, key, anon };
+  let parsed;
+
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    fail('SUPABASE_URL must be a valid HTTPS project URL.', 503);
+  }
+
+  if (
+    parsed.protocol !== 'https:' ||
+    parsed.username ||
+    parsed.password ||
+    parsed.pathname !== '/' ||
+    parsed.search ||
+    parsed.hash
+  ) {
+    fail(
+      'SUPABASE_URL must contain only the HTTPS project URL, without an API path.',
+      503
+    );
+  }
+
+  return { url: parsed.origin, key, anon };
 }
 
 async function remote(
@@ -49,20 +71,34 @@ async function remote(
 ) {
   const c = config();
 
-  const response = await fetch(c.url + path, {
-    method,
-    headers: {
-      apikey: key || c.key,
-      Authorization: 'Bearer ' + (token || key || c.key),
+  let response;
+
+  try {
+    response = await fetch(c.url + path, {
+      method,
+      headers: {
+        apikey: key || c.key,
+        Authorization: 'Bearer ' + (token || key || c.key),
+        ...(body !== undefined
+          ? { 'Content-Type': 'application/json' }
+          : {}),
+        ...headers,
+      },
       ...(body !== undefined
-        ? { 'Content-Type': 'application/json' }
+        ? { body: JSON.stringify(body) }
         : {}),
-      ...headers,
-    },
-    ...(body !== undefined
-      ? { body: JSON.stringify(body) }
-      : {}),
-  });
+    });
+  } catch (error) {
+    console.error('Supabase connection failed:', {
+      name: error?.name,
+      code: error?.cause?.code || error?.code || 'UNKNOWN',
+    });
+
+    fail(
+      'Cannot connect to Supabase. Check the project URL and whether the project is available.',
+      503
+    );
+  }
 
   const text = await response.text();
   let data;
@@ -1426,7 +1462,11 @@ if (method === 'DELETE' && deleteProjectMatch) {
       return json(res, error.status, { error: error.message });
     }
 
-    console.error('Backend request failed:', error.name);
+    console.error('Backend request failed:', {
+      name: error?.name,
+      code: error?.cause?.code || error?.code || 'UNKNOWN',
+      location: error?.stack?.split('\n')[1]?.trim(),
+    });
 
     return json(res, 500, {
       error: 'Backend request failed. Check Vercel function logs.',
