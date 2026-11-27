@@ -269,13 +269,43 @@ export default function DocumentItem({
         </div>
 
         <div className="document-tools">
-          <span className="status">
-            {item.maxPoints !== undefined
-              ? `Points contested: ${item.points} / ${item.maxPoints}`
-              : item.achieved
+          {item.maxPoints !== undefined ? (
+            <PointsInput
+              compact
+              max={item.maxPoints}
+              value={claim ?? claimValue}
+              disabled={locked || busy || project.deleting}
+              onChange={setClaim}
+            />
+          ) : (
+            <span className="status">
+              {item.achieved
                 ? 'Prerequisite achieved'
                 : 'Prerequisite not achieved'}
-          </span>
+            </span>
+          )}
+
+          {claim !== null && (
+            <button
+              type="button"
+              className="secondary"
+              disabled={locked || busy || project.deleting}
+              onClick={async () => {
+                setBusy(true);
+                setError('');
+
+                try {
+                  await saveClaim();
+                } catch (error) {
+                  setError((error as Error).message);
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              Save points
+            </button>
+          )}
 
           <button
             type="button"
