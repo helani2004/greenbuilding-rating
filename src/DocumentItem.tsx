@@ -321,20 +321,14 @@ export default function DocumentItem({
       </div>
 
       <div className="actions">
-        {item.maxPoints !== undefined && <PointsInput
-          max={item.maxPoints} value={claim ?? claimValue}
+        <AdditionalEvidence
+          route={route('').slice(0, -1)}
           disabled={locked || busy || project.deleting}
-          onChange={setClaim} />}
-        {claim !== null && <button type="button" className="secondary"
-          disabled={locked || busy || project.deleting}
-          onClick={async () => {
-            setBusy(true); setError('');
-            try {await saveClaim();}
-            catch (error) {setError((error as Error).message);}
-            finally {setBusy(false);}
-          }}>Save points</button>}
-        <AdditionalEvidence route={route('').slice(0, -1)} disabled={locked || busy || project.deleting}
-          onSave={updated => {onSave(updated); setExpanded(true);}}/>
+          onSave={updated => {
+            onSave(updated);
+            setExpanded(true);
+          }}
+        />
       </div>
       <fieldset
         className="assessment-fields"
