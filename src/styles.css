@@ -235,3 +235,90 @@ textarea{display:block;width:100%;min-height:100px;border:1px solid #cdd8cc;bord
 .points-arrows button { padding: 2px 10px; border: 1px solid var(--line, #cad5d0); border-radius: 0; font-size: 12px; }
 .points-arrows button:first-child { border-radius: 0 8px 0 0; }
 .points-arrows button:last-child { border-radius: 0 0 8px 0; }
+
+.document-panel .item-head {
+  align-items: flex-start;
+}
+
+.document-panel .item-head > div:first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.document-panel .document-tools {
+  flex-shrink: 0;
+  justify-content: flex-end;
+  margin-left: auto;
+}
+
+.points-control--compact {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  position: relative;
+  padding: 6px 10px;
+  border: 1px solid #cdd8cc;
+  border-radius: 8px;
+  background: #f5f8f2;
+}
+
+.points-control--compact > label {
+  margin: 0;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.points-control--compact .points-stepper {
+  width: 66px;
+  height: 30px;
+}
+
+.points-control--compact .points-stepper input {
+  width: 44px;
+  height: 30px;
+  margin: 0;
+  padding: 4px;
+  border-radius: 4px 0 0 4px;
+  text-align: center;
+  font-size: 13px;
+}
+
+.points-control--compact .points-arrows {
+  width: 22px;
+  grid-template-rows: 1fr 1fr;
+}
+
+.points-control--compact .points-arrows button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  padding: 0;
+  font-size: 8px;
+  line-height: 1;
+}
+
+.points-control--compact .points-arrows button:first-child {
+  border-radius: 0 4px 0 0;
+}
+
+.points-control--compact .points-arrows button:last-child {
+  border-radius: 0 0 4px 0;
+}
+
+.points-maximum {
+  font-size: 12px;
+  color: #526859;
+  white-space: nowrap;
+}
+
+.points-limit-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
