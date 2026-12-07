@@ -1,266 +1,835 @@
-import type {PDFPage} from 'pdf-lib';
+import {PDFDocument, rgb} from 'pdf-lib';
+import type {PDFPage, PDFFont} from 'pdf-lib';
+import fontkit from '@pdf-lib/fontkit';
 
-type Data = any;
-const clean = (value: unknown) => String(value ?? '').normalize('NFKC')
-  .replace(/[–—]/g, '-').replace(/[‘’]/g, "'").replace(/[“”]/g, '"')
-  .replace(/[^\x20-\x7e®\n]/g, '?');
+type D = any;
 
-function evidence(project: Data, item: Data) {
-  const answer = project.answers[item.id];
-  return [
-    ...(answer?.evidenceId ? [{
-      label: 'Previously saved supporting document',
-      availability: answer.answer,
-      evidenceId: answer.evidenceId,
-    }] : []),
-    ...Object.values(answer?.documents || {}),
-  ] as Data[];
-}
+const W = 612;
+const H = 792;
+const M = 72;
+const CW = W - 2 * M;
 
-export async function makeReport(project: Data, progress: (message: string) => void) {
-  if (!project.result.finalReportAvailable) {
-    throw Error('Save at least one assessment response before downloading the report.');
-  }
-  const {PDFDocument, StandardFonts, rgb} = await import("pdf-lib");
-  const pdf = await PDFDocument.create();
-  pdf.setTitle('GreenSL Rating Report - ' + project.name);
-  const regular = await pdf.embedFont(StandardFonts.Helvetica);
-  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
-  const ink = rgb(0.12, 0.22, 0.25);
-  let page: PDFPage;
-  let y: number;
-  function newPage() {
-    page = pdf.addPage([595, 842]);
-    y = 788;
-    page.drawText('GreenSL® Rating', {x: 46, y: 810, size: 10, font: bold, color: ink});
-  }
-  function row(values: unknown[], widths: number[], size = 10, heading = false) {
-    const font = heading ? bold : regular;
-    const lines = values.map((value, column) => {
-      const result = [''];
-      for (const word of clean(value).split(/\s+/)) {
-        const next = (result.at(-1) + ' ' + word).trim();
-        if (font.widthOfTextAtSize(next, size) <= widths[column] - 12) {
-          result[result.length - 1] = next;
-          continue;
-        }
-        if (result.at(-1)) result.push('');
-        for (const character of word) {
-          const part = result.at(-1) + character;
-          if (font.widthOfTextAtSize(part, size) > widths[column] - 12) result.push(character);
-          else result[result.length - 1] = part;
-        }
-      }
-      return result;
-    });
-    const height = size + 5;
-    const count = Math.max(...lines.map(cell => cell.length));
-    if (y - count * height < 46 && count * height < 720) newPage();
-    for (let i = 0; i < count; i++) {
-      if (y < 46) newPage();
-      let x = 46;
-      for (const [column, cell] of lines.entries()) {
-        if (cell[i]) page.drawText(cell[i], {x, y, size, font, color: ink});
-        x += widths[column];
-      }
-      y -= height;
-    }
-    y -= 6;
-  }
-  const line = (value: unknown, size = 11, heading = false) => row([value], [503], size, heading);
-  const categories = project.result.categories;
-  newPage();
-  y = 665;
-  line('Green Rating Report', 29, true);
-  line(project.name, 21, true);
-  line(project.standard.label, 13);
-  line(project.reportDetails?.reportDate || new Date().toLocaleDateString('en-GB', {timeZone: 'Asia/Colombo'}));
-  newPage();
-  line('Introduction', 20, true);
-  line(project.reportDetails?.introduction || 'This report records the project assessment, points contested and supporting evidence submitted.');
-  line('Project details', 20, true);
-  for (const [key, label] of Object.entries(reportFields)) {
-    if (key !== 'introduction') row([label, project.reportDetails?.[key] || '—'], [188, 315]);
-  }
-  const grid = rgb(0.13, 0.13, 0.13);
-  const paper = rgb(244 / 255, 244 / 255, 244 / 255);
-  const darkGreen = rgb(10 / 255, 96 / 255, 29 / 255);
-  const green = rgb(0, 175 / 255, 80 / 255);
-  const white = rgb(1, 1, 1);
-  const marksWidths = [92, 269, 71, 71];
+const black = rgb(0, 0, 0);
+const green = rgb(.44, .65, .26);
+const pale = rgb(.886, .937, .851);
+const white = rgb(1, 1, 1);
+const border = rgb(.66, .82, .56);
+const asset = '/report-assets/';
 
-  function tableRow(
-    cells: {text: unknown; width: number; center?: boolean}[],
-    fill = paper, color = grid, strong = false, minimumHeight = 23,
-    checkPage = (height: number) => {if (y - height < 46) newPage();},
-  ) {
-    const font = strong ? bold : regular;
-    const size = 9;
-    const leading = 12;
-    const lines = cells.map(cell => {
-      const wrapped: string[] = [];
-      let current = '';
-      for (const word of clean(cell.text).split(/\s+/)) {
-        const next = current ? current + ' ' + word : word;
-        if (font.widthOfTextAtSize(next, size) <= cell.width - 12) {
-          current = next;
-          continue;
-        }
-        if (current) wrapped.push(current);
-        current = '';
-        for (const character of word) {
-          if (font.widthOfTextAtSize(current + character, size) > cell.width - 12) {
-            wrapped.push(current);
-            current = '';
-          }
-          current += character;
-        }
-      }
-      wrapped.push(current);
-      return wrapped;
-    });
-    const height = Math.max(minimumHeight, ...lines.map(cell => cell.length * leading + 8));
-    checkPage(height);
-    let x = 46;
-    for (const [index, cell] of cells.entries()) {
-      page.drawRectangle({x, y: y - height, width: cell.width, height, color: fill,
-        borderColor: grid, borderWidth: 0.6});
-      const top = y - (height - (lines[index].length - 1) * leading) / 2 - 3;
-      for (const [lineIndex, text] of lines[index].entries()) {
-        if (!text) continue;
-        const inset = cell.center ? (cell.width - font.widthOfTextAtSize(text, size)) / 2 : 6;
-        page.drawText(text, {x: x + inset, y: top - lineIndex * leading, size, font, color});
-      }
-      x += cell.width;
-    }
-    y -= height;
-  }
-  const [idWidth, titleWidth, totalWidth, contestedWidth] = marksWidths;
-  const criterionWidth = idWidth + titleWidth;
-  function marksHeader() {
-    tableRow([{text: 'Summary of the Marks', width: 503, center: true}], paper, darkGreen, true, 28);
-    tableRow([
-      {text: 'Criteria', width: criterionWidth, center: true},
-      {text: 'Total Points', width: totalWidth, center: true},
-      {text: 'Contested Points', width: contestedWidth, center: true},
-    ], darkGreen, white, true, 29);
-  }
-  function marksPage() {
-    newPage();
-    marksHeader();
-  }
-  function checkMarksPage(height: number) {
-    if (y - height < 46) marksPage();
+export function ratingFor(total: number) {
+  if (!Number.isFinite(total) || total < 0 || total > 100) {
+    throw Error('The report total must be between 0 and 100.');
   }
 
-  marksPage();
-  for (const [categoryIndex, category] of categories.entries()) {
-    if (y < 130) marksPage();
-    tableRow([
-      {text: `${categoryIndex + 1}.0 ${category.title}`, width: criterionWidth},
-      {text: category.maxPoints, width: totalWidth, center: true},
-      {text: category.points, width: contestedWidth, center: true},
-    ], green, white, true, 25, checkMarksPage);
-    for (const [index, item] of category.prerequisites.entries()) {
-      tableRow([
-        {text: `Prerequisite ${index + 1}`, width: idWidth},
-        {text: item.title, width: titleWidth},
-        {text: item.achieved ? 'Achieved' : 'Not Achieved', width: totalWidth + contestedWidth, center: true},
-      ], paper, grid, false, 23, checkMarksPage);
-    }
-    for (const item of category.credits) {
-      const numberedTitle = String(item.title).match(/^(\d+(?:\.\d+)+)\s+(.+)$/);
-      tableRow([
-        {text: `Credit ${numberedTitle?.[1] || item.id}`, width: idWidth},
-        {text: numberedTitle?.[2] || item.title, width: titleWidth},
-        {text: item.maxPoints, width: totalWidth, center: true},
-        {text: item.points, width: contestedWidth, center: true},
-      ], paper, grid, false, 23, checkMarksPage);
-    }
-  }
-  tableRow([
-    {text: 'Total', width: criterionWidth},
-    {text: project.result.maxPoints, width: totalWidth, center: true},
-    {text: project.result.total, width: contestedWidth, center: true},
-  ], darkGreen, white, true, 25, checkMarksPage);
-
-  newPage();
-  line('Assessment summary and saved documents', 18, true);
-  const annex: Data[] = [];
-  for (const category of categories) {
-    line(category.title, 15, true);
-    for (const [group, title] of [['prerequisites', 'Prerequisite'], ['credits', 'Credit']]) {
-      for (const item of category[group]) {
-        const answer = project.answers[item.id];
-        line(`${title} ${item.id} - ${item.title}`, 11, true);
-        if (item.intent) line(item.intent, 10);
-        line(group === 'prerequisites'
-          ? (item.achieved ? 'Prerequisite achieved' : 'Incomplete')
-          : `Points contested: ${item.points} / ${item.maxPoints}`);
-        for (const field of item.fields || []) {
-          if ((field.id !== 'answer' || !item.documentOptions?.length) && answer?.values?.[field.id] != null &&
-              answer.values[field.id] !== '') row([field.label, answer.values[field.id]], [300, 203], 9);
-        }
-        const documents = evidence(project, item);
-        if (!documents.length) continue;
-        const widths = [238, 52, 164, 49];
-        const headers = ['Document / description', 'Available', 'File', 'Annex'];
-        const documentCells = (values: unknown[]) => values.map((text, index) =>
-          ({text, width: widths[index], center: index === 1 || index === 3}));
-        const documentHeader = () => tableRow(documentCells(headers), darkGreen, white, true);
-        if (y < 120) newPage();
-        documentHeader();
-        for (const entry of documents) {
-          const file = project.files?.[entry.evidenceId];
-          if (entry.evidenceId && !file) throw Error('Evidence metadata is missing for ' + entry.label);
-          if (entry.evidenceId && file?.detached) throw Error("Evidence was deleted during report generation. Refresh and retry.");
-          const number = file && !file.detached ? annex.length + 1 : '';
-          if (number) annex.push({number, category: category.title, title, item, entry, file});
-          const availability = entry.availability === 'yes' ? 'Yes' : entry.availability === 'no' ? 'No' : '';
-          tableRow(documentCells([entry.label, availability, file?.name, number]), paper, grid, false, 23, height => {
-            if (y - height < 46) {
-              newPage();
-              line(`${category.title} / ${item.title}`, 10, true);
-              documentHeader();
-            }
-          });
-        }
-      }
-    }
-  }
-  newPage();
-  line('Annexures', 20, true);
-  if (!annex.length) line('No supporting files have been uploaded.');
-  for (const part of annex) {
-    progress(`Adding annexure ${part.number} of ${annex.length}…`);
-    const response = await fetch(`/api/projects/${project.id}/evidence/${part.entry.evidenceId}`);
-    if (!response.ok) throw Error('Could not download ' + part.file.name + '. Retry the report.');
-    const bytes = await response.arrayBuffer();
-    newPage();
-    line(`Annexure ${part.number} - ${part.category}`, 16, true);
-    line(`${part.title} ${part.item.id} - ${part.item.title}`, 13, true);
-    line(part.entry.label);
-    line(part.file.name);
-    try {
-      const evidencePdf = await PDFDocument.load(bytes);
-      const pages = await pdf.copyPages(evidencePdf, evidencePdf.getPageIndices());
-      for (const evidencePage of pages) pdf.addPage(evidencePage);
-    } catch {
-      await pdf.attach(bytes, `${part.number}-${part.file.name}`, {description: part.entry.label});
-      line('Open the original file from the PDF attachments panel.');
-    }
-  }
-  progress('Preparing the PDF download…');
-  const bytes = await pdf.save();
-  return new Blob([new Uint8Array(bytes)], {type: 'application/pdf'});
+  return total >= 70 ? 'Platinum'
+    : total >= 60 ? 'Gold'
+    : total >= 50 ? 'Silver'
+    : total >= 40 ? 'Certified'
+    : null;
 }
 
 export const reportFields = {
-  introduction: 'Introduction', client: 'Client', projectManager: 'Project manager',
-  architect: 'Architect', structuralEngineer: 'Structural engineer',
-  mepEngineer: 'MEP engineer', quantitySurveyor: 'Quantity surveyor',
-  greenConsultants: 'Green consultation team', teamLeader: 'Team leader',
-  developmentType: 'Type of development', siteArea: 'Site area (m²)',
-  footprint: 'Building footprint (m²)', developedArea: 'Developed area (m²)',
-  budget: 'Project value', ratingClaimed: 'Rating claimed (optional)', reportDate: 'Report date',
+  companyName: 'Company name',
+  preparedBy: 'Prepared by',
+  reportYear: 'Report year',
+  introduction: 'Introduction',
+  client: 'Client',
+  projectManager: 'Project manager',
+  architect: 'Architect',
+  structuralEngineer: 'Civil / structural consultant',
+  mepEngineer: 'MEP consultant',
+  quantitySurveyor: 'Quantity surveyor',
+  greenConsultants:
+    'Green consultation team (one person per line: Name | Designation)',
+  teamLeader: 'Team leader',
+  developmentType: 'Type of development',
+  siteArea: 'Site area (m²)',
+  footprint: 'Building footprint (m²)',
+  developedArea: 'Total developed area (m²)',
+  budget: 'Project value (LKR million)',
+  reportDate: 'Report date',
 };
+
+export async function makeReport(
+  project: D,
+  progress: (message: string) => void
+) {
+  if (!project.result.finalReportAvailable) {
+    throw Error(
+      'Save at least one assessment response before downloading.'
+    );
+  }
+
+  const pdf = await PDFDocument.create();
+  pdf.registerFontkit(fontkit);
+
+  async function bytes(name: string) {
+    const response = await fetch(asset + name);
+
+    if (!response.ok) {
+      throw Error('Missing report asset: ' + name);
+    }
+
+    return new Uint8Array(await response.arrayBuffer());
+  }
+
+  let regular: PDFFont;
+  let bold: PDFFont;
+
+  try {
+    [regular, bold] = await Promise.all([
+      bytes('times.ttf').then(b =>
+        pdf.embedFont(b, {subset: true})
+      ),
+      bytes('timesbd.ttf').then(b =>
+        pdf.embedFont(b, {subset: true})
+      ),
+    ]);
+  } catch {
+    throw Error(
+      'Add valid Times New Roman times.ttf and timesbd.ttf files in public/report-assets.'
+    );
+  }
+
+  const logo = await pdf.embedJpg(
+    await bytes('bsat-logo.jpg')
+  );
+
+  const details = project.reportDetails || {};
+  const total = Number(project.result.total);
+  const rating = ratingFor(total);
+  const categories = project.result.categories;
+  const generated: PDFPage[] = [];
+
+  let page: PDFPage;
+  let y = 0;
+  let context = '';
+
+  const supported = new Set(regular.getCharacterSet());
+
+  const clean = (v: unknown) =>
+    Array.from(String(v ?? '').normalize('NFC'))
+      .map(c =>
+        c === '\n' || supported.has(c.codePointAt(0)!)
+          ? c
+          : '?'
+      )
+      .join('');
+
+  const value = (key: string) =>
+    details[key]?.trim() || 'Not provided';
+
+  function wrap(
+    value: unknown,
+    width: number,
+    size = 12,
+    font = regular
+  ) {
+    const result: string[] = [];
+
+    for (const paragraph of clean(value).split('\n')) {
+      let line = '';
+
+      for (
+        const word of paragraph.split(/\s+/).filter(Boolean)
+      ) {
+        const next = line ? line + ' ' + word : word;
+
+        if (font.widthOfTextAtSize(next, size) <= width) {
+          line = next;
+          continue;
+        }
+
+        if (line) result.push(line);
+        line = '';
+
+        for (const c of word) {
+          if (
+            font.widthOfTextAtSize(line + c, size) > width &&
+            line
+          ) {
+            result.push(line);
+            line = '';
+          }
+
+          line += c;
+        }
+      }
+
+      result.push(line);
+    }
+
+    return result;
+  }
+
+  function newPage(label = context) {
+    context = label;
+    page = pdf.addPage([W, H]);
+    generated.push(page);
+    y = H - M;
+
+    page.drawText('B-SAT GREEN RATING REPORT', {
+      x: 24,
+      y: H - 34,
+      size: 11,
+      font: regular,
+    });
+
+    page.drawImage(logo, {
+      x: W - 87,
+      y: H - 49,
+      width: 60,
+      height: 37,
+    });
+  }
+
+  function ensure(height: number) {
+    if (y - height < M) {
+      newPage();
+
+      if (context) {
+        text(context + ' (continued)', 11, true);
+      }
+    }
+  }
+
+  function text(
+    v: unknown,
+    size = 12,
+    strong = false,
+    centre = false
+  ) {
+    const font = strong ? bold : regular;
+
+    for (const line of wrap(v, CW, size, font)) {
+      ensure(size + 5);
+
+      page.drawText(line, {
+        x: centre
+          ? (W - font.widthOfTextAtSize(line, size)) / 2
+          : M,
+        y: y - size,
+        size,
+        font,
+        color: black,
+      });
+
+      y -= size + 5;
+    }
+
+    y -= 7;
+  }
+
+  function heading(v: string, centre = false) {
+    ensure(58);
+    text(v, 12, true, centre);
+  }
+
+  function table(
+    headers: string[],
+    rows: unknown[][],
+    widths: number[],
+    colourHeader = false
+  ) {
+    const size = 11;
+    const leading = 14;
+
+    const cells = (values: unknown[], strong: boolean) =>
+      values.map((v, i) =>
+        wrap(
+          v,
+          widths[i] - 12,
+          size,
+          strong ? bold : regular
+        )
+      );
+
+    const height = (lines: string[][]) =>
+      Math.max(
+        25,
+        ...lines.map(l => l.length * leading + 10)
+      );
+
+    function paint(
+      values: unknown[],
+      fill: ReturnType<typeof rgb>,
+      strong = false
+    ) {
+      const lines = cells(values, strong);
+      const h = height(lines);
+      let x = M;
+
+      for (let i = 0; i < widths.length; i++) {
+        page.drawRectangle({
+          x,
+          y: y - h,
+          width: widths[i],
+          height: h,
+          color: fill,
+          borderColor: border,
+          borderWidth: .5,
+        });
+
+        lines[i].forEach((line, j) => {
+          page.drawText(line, {
+            x: x + 6,
+            y: y - 8 - size - j * leading,
+            size,
+            font: strong ? bold : regular,
+            color:
+              strong && colourHeader ? white : black,
+          });
+        });
+
+        x += widths[i];
+      }
+
+      y -= h;
+    }
+
+    const headerHeight = height(cells(headers, true));
+
+    ensure(
+      headerHeight +
+      (rows.length ? height(cells(rows[0], false)) : 0)
+    );
+
+    paint(headers, colourHeader ? green : white, true);
+
+    rows.forEach((row, i) => {
+      const h = height(cells(row, false));
+
+      if (h > H - 2 * M - headerHeight - 40) {
+        throw Error(
+          'A report table row is too long. Shorten its text and retry.'
+        );
+      }
+
+      if (y - h < M) {
+        newPage();
+
+        if (context) {
+          text(context + ' (continued)', 11, true);
+        }
+
+        paint(
+          headers,
+          colourHeader ? green : white,
+          true
+        );
+      }
+
+      paint(row, i % 2 === 0 ? pale : white);
+    });
+
+    y -= 16;
+  }
+
+  const titleFor = (item: D) =>
+    String(item.title).replace(
+      /^\d+(?:\.\d+)+\s+/,
+      ''
+    );
+
+  const creditId = (item: D) =>
+    String(item.title).match(/^\d+(?:\.\d+)+/)?.[0] ||
+    item.id;
+
+  const statusFor = (item: D) =>
+    item.achieved
+      ? 'Achieved'
+      : project.answers?.[item.id]
+        ? 'Not achieved'
+        : 'Not completed';
+
+  // Cover.
+  page = pdf.addPage([W, H]);
+  generated.push(page);
+
+  page.drawRectangle({
+    x: W - 125,
+    y: H - 110,
+    width: 60,
+    height: 90,
+    color: green,
+  });
+
+  page.drawText(
+    clean(details.reportYear || new Date().getFullYear()),
+    {
+      x: W - 117,
+      y: H - 95,
+      size: 12,
+      font: regular,
+      color: white,
+    }
+  );
+
+  page.drawImage(logo, {
+    x: M,
+    y: 360,
+    width: 85,
+    height: 52,
+  });
+
+  page.drawText('B-SAT GREEN RATING REPORT', {
+    x: 170,
+    y: 385,
+    size: 12,
+    font: regular,
+  });
+
+  y = 340;
+  text(project.name, 26, true);
+  text(value('companyName'), 14);
+  text('Prepared by: ' + value('preparedBy'));
+
+  text(
+    'Report date: ' +
+    (
+      details.reportDate ||
+      new Date().toLocaleDateString('en-GB', {
+        timeZone: 'Asia/Colombo',
+      })
+    )
+  );
+
+  text(project.standard.label, 11);
+
+  // Introduction.
+  newPage('Introduction');
+  heading('INTRODUCTION', true);
+
+  text(
+    details.introduction ||
+    'This report records the project assessment, points contested and supporting evidence submitted.'
+  );
+
+  // Project details.
+  newPage('Project details');
+  heading('PROJECT DETAILS', true);
+  heading('DESIGN AND CONSTRUCTION TEAM');
+
+  const team = [
+    'client',
+    'projectManager',
+    'architect',
+    'structuralEngineer',
+    'mepEngineer',
+    'quantitySurveyor',
+    'teamLeader',
+  ] as const;
+
+  table(
+    ['Role', 'Name / organisation'],
+    team.map(k => [reportFields[k], value(k)]),
+    [190, 278]
+  );
+
+  heading('GREEN CONSULTATION TEAM');
+
+  const people = String(details.greenConsultants || '')
+    .split('\n')
+    .filter(s => s.trim())
+    .map(s => {
+      const [name, ...role] = s.split('|');
+
+      return [
+        name.trim(),
+        role.join('|').trim() || 'Not provided',
+      ];
+    });
+
+  table(
+    ['Name', 'Designation'],
+    people.length
+      ? people
+      : [['Not provided', 'Not provided']],
+    [234, 234]
+  );
+
+  heading('KEY FIGURES OF THE PROJECT');
+
+  const figures = [
+    'developmentType',
+    'siteArea',
+    'footprint',
+    'developedArea',
+    'budget',
+  ] as const;
+
+  table(
+    ['Project figure', 'Value'],
+    figures.map(k => [reportFields[k], value(k)]),
+    [234, 234]
+  );
+
+  // Grand summary and automatic badge.
+  newPage('Grand summary');
+  heading('GRAND SUMMARY', true);
+
+  table(
+    ['Criterion', 'Total points', 'Points contested'],
+    [
+      ...categories.map((c: D) => [
+        `${c.title} (${c.id})`,
+        c.maxPoints,
+        c.points,
+      ]),
+      ['Total', project.result.maxPoints, total],
+      [
+        'Green Rating Claimed',
+        '',
+        rating || 'Below rating threshold',
+      ],
+    ],
+    [270, 90, 108],
+    true
+  );
+
+  heading(
+    'RATING CLAIMED: ' +
+    (rating || 'Below rating threshold'),
+    true
+  );
+
+  if (rating) {
+    const badge = await pdf.embedJpg(
+      await bytes(
+        'badge-' + rating.toLowerCase() + '.jpg'
+      )
+    );
+
+    ensure(155);
+
+    page.drawImage(badge, {
+      x: (W - 140) / 2,
+      y: y - 140,
+      width: 140,
+      height: 140,
+    });
+
+    y -= 155;
+  }
+
+  text(
+    'Based on points contested. Subject to assessment and verification.',
+    10,
+    false,
+    true
+  );
+
+  // Category summaries.
+  const parentTitles: Record<string, string> = {
+    '1.3': 'Responsible Construction Management',
+    '2.1': 'Site Selection',
+    '2.3':
+      'Development Density and Community Connectivity',
+    '2.4': 'Sustainable Mobility',
+    '2.5': 'Reduced Site Disturbance',
+    '2.6': 'Biodiversity & Ecological Enhancement',
+    '2.7': 'Water-Sensitive Site Design',
+    '3.2': 'Enhanced Water Efficiency',
+    '5.1': 'Materials and Resources',
+    '5.2': 'Waste Management',
+    '6.6': 'Lighting & Comfort Controls',
+    '6.8': 'Daylight & Quality Views',
+  };
+
+  for (const c of categories) {
+    newPage(c.title);
+    heading('SUMMARY OF THE MARKS', true);
+    heading(c.title.toUpperCase());
+    text('Total Points: ' + c.maxPoints);
+
+    const rows: unknown[][] = c.prerequisites.map(
+      (item: D, i: number) => [
+        'Prerequisite ' + (i + 1),
+        item.title,
+        'Required',
+        statusFor(item),
+      ]
+    );
+
+    const seen = new Set<string>();
+
+    for (const item of c.credits) {
+      const id = creditId(item);
+      const parts = id.split('.');
+
+      if (parts.length > 2) {
+        const parent = parts.slice(0, -1).join('.');
+
+        if (!seen.has(parent)) {
+          seen.add(parent);
+
+          rows.push([
+            'Credit ' + parent,
+            parentTitles[parent] || 'Related subcredits',
+            '-',
+            '-',
+          ]);
+        }
+      }
+
+      rows.push([
+        'Credit ' + id,
+        titleFor(item),
+        item.maxPoints,
+        item.points,
+      ]);
+    }
+
+    table(
+      [
+        'Criterion',
+        'Description',
+        'Total points',
+        'Points contested',
+      ],
+      rows,
+      [76, 252, 65, 75]
+    );
+  }
+
+  // Detailed evidence tables.
+  const annex: D[] = [];
+
+  for (const c of categories) {
+    newPage(c.title);
+
+    heading(
+      'CATEGORY SUMMARY: ' + c.title.toUpperCase()
+    );
+
+    for (const group of ['prerequisites', 'credits']) {
+      for (const [i, item] of c[group].entries()) {
+        const answer =
+          project.answers?.[item.id] || {};
+        const saved = answer.documents || {};
+        const options = item.documentOptions || [];
+
+        const entries: D[] = options.map((o: D) => ({
+          ...saved[o.id],
+          label:
+            o.label +
+            (o.required === false ? ' (optional)' : '') +
+            (
+              o.pathway
+                ? ' [Pathway: ' + o.pathway + ']'
+                : ''
+            ),
+          documentId: o.id,
+        }));
+
+        for (
+          const [id, entry] of Object.entries(saved)
+        ) {
+          if (!options.some((o: D) => o.id === id)) {
+            entries.push({
+              ...entry as D,
+              documentId: id,
+            });
+          }
+        }
+
+        if (answer.evidenceId) {
+          entries.unshift({
+            label: 'Previously saved supporting document',
+            availability:
+              answer.values?.answer || answer.answer,
+            evidenceId: answer.evidenceId,
+          });
+        }
+
+        const label =
+          group === 'prerequisites'
+            ? 'PREREQUISITE ' + (i + 1)
+            : 'CREDIT ' + creditId(item);
+
+        ensure(
+          100 + Math.min(entries.length, 3) * 30
+        );
+
+        heading(
+          label + ' - ' + titleFor(item).toUpperCase()
+        );
+
+        text(
+          group === 'prerequisites'
+            ? 'Status: ' + statusFor(item)
+            : `Points contested: ${item.points} / ${item.maxPoints}`
+        );
+
+        const rows: unknown[][] = [];
+
+        for (const entry of entries) {
+          const file = entry.evidenceId
+            ? project.files?.[entry.evidenceId]
+            : null;
+
+          if (
+            entry.evidenceId &&
+            (!file || file.detached || file.pending)
+          ) {
+            throw Error(
+              'Evidence changed or is incomplete. Refresh the project and retry.'
+            );
+          }
+
+          const ref = file
+            ? 'A' + (annex.length + 1)
+            : '';
+
+          if (file) {
+            annex.push({
+              ref,
+              category: c,
+              item,
+              label,
+              entry,
+              file,
+            });
+          }
+
+          rows.push([
+            entry.label + (ref ? ' [' + ref + ']' : ''),
+            entry.availability === 'yes'
+              ? 'Yes'
+              : entry.availability === 'no'
+                ? 'No'
+                : 'Not answered',
+          ]);
+        }
+
+        for (const field of item.fields || []) {
+          if (
+            !['answer', 'claimedPoints'].includes(field.id) &&
+            answer.values?.[field.id] != null
+          ) {
+            text(
+              field.label + ': ' +
+              answer.values[field.id],
+              11
+            );
+          }
+        }
+
+        if (rows.length) {
+          table(
+            ['Document', 'Submitted'],
+            rows,
+            [350, 118]
+          );
+        } else {
+          text('No document entries saved.', 11);
+        }
+      }
+    }
+  }
+
+  // Actual uploaded annexures.
+  for (const c of categories) {
+    const parts = annex.filter(
+      p => p.category.id === c.id
+    );
+
+    if (!parts.length) continue;
+
+    newPage('Annexure ' + c.title);
+    heading(
+      'ANNEXURE ' + c.title.toUpperCase(),
+      true
+    );
+
+    table(
+      ['Reference', 'Supporting document'],
+      parts.map(p => [
+        p.ref,
+        p.label + '\n' + p.entry.label,
+      ]),
+      [75, 393]
+    );
+
+    for (const part of parts) {
+      progress('Adding annexure ' + part.ref + '…');
+
+      newPage('Annexure ' + part.ref);
+      heading('ANNEXURE ' + part.ref, true);
+      heading(
+        part.label + ' - ' + titleFor(part.item)
+      );
+
+      text(part.entry.label);
+      text('Uploaded file: ' + part.file.name);
+
+      const response = await fetch(
+        `/api/projects/${project.id}/evidence/${part.entry.evidenceId}`
+      );
+
+      if (!response.ok) {
+        throw Error(
+          'Could not download ' +
+          part.file.name +
+          '. Retry the report.'
+        );
+      }
+
+      const original = await response.arrayBuffer();
+      let evidencePdf;
+
+      try {
+        evidencePdf = await PDFDocument.load(original);
+      } catch {
+        await pdf.attach(
+          original,
+          part.ref + '-' + part.file.name,
+          {description: part.entry.label}
+        );
+
+        text(
+          'Original file included in the PDF attachments panel.'
+        );
+
+        continue;
+      }
+
+      const pages = await pdf.copyPages(
+        evidencePdf,
+        evidencePdf.getPageIndices()
+      );
+
+      pages.forEach(p => pdf.addPage(p));
+    }
+  }
+
+  // Number generated pages; leave original evidence untouched.
+  const allPages = pdf.getPages();
+
+  for (const p of generated) {
+    if (p === allPages[0]) continue;
+
+    const label =
+      `${allPages.indexOf(p) + 1} / ${allPages.length}`;
+
+    p.drawText(label, {
+      x: (
+        W - regular.widthOfTextAtSize(label, 10)
+      ) / 2,
+      y: 32,
+      size: 10,
+      font: regular,
+    });
+  }
+
+  pdf.setTitle(
+    'B-SAT Green Rating Report - ' + project.name
+  );
+
+  progress('Preparing the PDF download…');
+
+  return new Blob(
+    [new Uint8Array(await pdf.save())],
+    {type: 'application/pdf'}
+  );
+}
