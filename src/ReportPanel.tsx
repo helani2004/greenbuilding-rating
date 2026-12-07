@@ -44,7 +44,7 @@ export default function ReportPanel({project, onSave}: {project: any; onSave: (p
       <fieldset disabled={Boolean(progress)}>
         <div className="admin-grid">
           {Object.entries(reportFields).map(([key, label]) => <label key={key}>{label}
-            {key === 'introduction'
+            {['introduction', 'greenConsultants'].includes(key)
               ? <textarea name={key} maxLength={500} defaultValue={project.reportDetails?.[key]}/>
               : <input name={key} maxLength={500} defaultValue={project.reportDetails?.[key]}/>}
           </label>)}
