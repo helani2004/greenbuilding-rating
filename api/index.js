@@ -1395,6 +1395,7 @@ if (method === 'DELETE' && deleteProjectMatch) {
 
         if (match[2] === 'report-details') {
           const allowed = [
+            'companyName', 'preparedBy', 'reportYear',
             'introduction', 'client', 'projectManager', 'quantitySurveyor',
             'developmentType', 'siteArea', 'footprint', 'developedArea', 'ratingClaimed',
             'budget',
