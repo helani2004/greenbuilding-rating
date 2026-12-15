@@ -49,7 +49,44 @@ export const reportFields = {
   budget: 'Project value (LKR million)',
   reportDate: 'Report date',
 };
+export function readReportTeam(
+  value: unknown
+): {name: string; designation: string}[] {
+  const raw = String(value || '').trim();
 
+  if (!raw) return [];
+
+  try {
+    const parsed = JSON.parse(raw);
+
+    if (Array.isArray(parsed)) {
+      return parsed
+        .filter(person =>
+          person &&
+          typeof person.name === 'string' &&
+          typeof person.designation === 'string'
+        )
+        .map(person => ({
+          name: person.name,
+          designation: person.designation,
+        }));
+    }
+  } catch {
+    // Support previously saved team entries.
+  }
+
+  return raw
+    .split('\n')
+    .filter(line => line.trim())
+    .map(line => {
+      const [name, ...role] = line.split('|');
+
+      return {
+        name: name.trim(),
+        designation: role.join('|').trim(),
+      };
+    });
+}
 export async function makeReport(
   project: D,
   progress: (message: string) => void
@@ -431,11 +468,11 @@ export async function makeReport(
 
   heading('GREEN CONSULTATION TEAM');
 
-  const people = String(details.greenConsultants || '')
-    .split('\n')
-    .filter(s => s.trim())
-    .map(s => {
-      const [name, ...role] = s.split('|');
+  const people = readReportTeam(details.greenConsultants)
+    .map(person => [
+      person.name,
+      person.designation || 'Not provided',
+    ]);
 
       return [
         name.trim(),
