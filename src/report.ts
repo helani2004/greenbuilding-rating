@@ -1,4 +1,4 @@
-import {PDFDocument, rgb} from 'pdf-lib';
+import {PDFDocument, rgb, degrees} from 'pdf-lib';
 import type {PDFPage, PDFFont} from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 
@@ -104,6 +104,7 @@ export async function makeReport(
   let page: PDFPage;
   let y = 0;
   let context = '';
+  let annexurePages = false;
 
   const supported = new Set(regular.getCharacterSet());
 
@@ -167,6 +168,8 @@ export async function makeReport(
     page = pdf.addPage([W, H]);
     generated.push(page);
     y = H - M;
+
+    if (annexurePages) return;
 
     page.drawText('B-SAT GREEN RATING REPORT', {
       x: 24,
@@ -729,18 +732,14 @@ export async function makeReport(
   }
 
   // Actual uploaded annexures.
+  // Actual uploaded annexures: header and evidence share each page.
   for (const c of categories) {
-    const parts = annex.filter(
-      p => p.category.id === c.id
-    );
-
+    const parts = annex.filter(p => p.category.id === c.id);
     if (!parts.length) continue;
 
+    // Retain the existing category index.
     newPage('Annexure ' + c.title);
-    heading(
-      'ANNEXURE ' + c.title.toUpperCase(),
-      true
-    );
+    heading('ANNEXURE ' + c.title.toUpperCase(), true);
 
     table(
       ['Reference', 'Supporting document'],
@@ -751,17 +750,10 @@ export async function makeReport(
       [75, 393]
     );
 
+    annexurePages = true;
+
     for (const part of parts) {
       progress('Adding annexure ' + part.ref + '…');
-
-      newPage('Annexure ' + part.ref);
-      heading('ANNEXURE ' + part.ref, true);
-      heading(
-        part.label + ' - ' + titleFor(part.item)
-      );
-
-      text(part.entry.label);
-      text('Uploaded file: ' + part.file.name);
 
       const response = await fetch(
         `/api/projects/${project.id}/evidence/${part.entry.evidenceId}`
@@ -775,31 +767,134 @@ export async function makeReport(
         );
       }
 
-      const original = await response.arrayBuffer();
       let evidencePdf;
 
       try {
-        evidencePdf = await PDFDocument.load(original);
+        evidencePdf = await PDFDocument.load(
+          await response.arrayBuffer()
+        );
       } catch {
-        await pdf.attach(
-          original,
-          part.ref + '-' + part.file.name,
-          {description: part.entry.label}
+        throw Error(
+          'Cannot read annexure ' +
+          part.ref +
+          ': ' +
+          part.file.name +
+          '. Upload an unlocked, readable PDF and retry.'
         );
-
-        text(
-          'Original file included in the PDF attachments panel.'
-        );
-
-        continue;
       }
 
-      const pages = await pdf.copyPages(
-        evidencePdf,
-        evidencePdf.getPageIndices()
+      if (!evidencePdf.getPageCount()) {
+        throw Error(
+          'Annexure ' + part.ref + ' contains no pages.'
+        );
+      }
+
+      const header =
+        part.label +
+        ' - ' +
+        titleFor(part.item) +
+        ' ANNEXURE ' +
+        part.ref +
+        ' ' +
+        part.entry.label;
+
+      const headerSize = 11;
+      const headerLeading = 14;
+      const side = 32;
+      const bottom = 54;
+
+      const headerLines = wrap(
+        header,
+        W - side * 2,
+        headerSize,
+        bold
       );
 
-      pages.forEach(p => pdf.addPage(p));
+      const contentTop =
+        H -
+        28 -
+        headerLines.length * headerLeading -
+        16;
+
+      const availableHeight = contentTop - bottom;
+
+      for (const source of evidencePdf.getPages()) {
+        const box = source.getCropBox();
+
+        const rotation =
+          ((source.getRotation().angle % 360) + 360) % 360;
+
+        const sideways =
+          rotation === 90 || rotation === 270;
+
+        const viewWidth =
+          sideways ? box.height : box.width;
+
+        const viewHeight =
+          sideways ? box.width : box.height;
+
+        const scale = Math.min(
+          (W - side * 2) / viewWidth,
+          availableHeight / viewHeight
+        );
+
+        const embedded = await pdf.embedPage(source, {
+          left: box.x,
+          bottom: box.y,
+          right: box.x + box.width,
+          top: box.y + box.height,
+        });
+
+        const annexPage = pdf.addPage([W, H]);
+        generated.push(annexPage);
+
+        // Write the annexure information in the header.
+        headerLines.forEach((line, index) => {
+          annexPage.drawText(line, {
+            x: side,
+            y:
+              H -
+              28 -
+              headerSize -
+              index * headerLeading,
+            size: headerSize,
+            font: bold,
+            color: black,
+          });
+        });
+
+        const displayWidth = viewWidth * scale;
+        const displayHeight = viewHeight * scale;
+
+        let x = (W - displayWidth) / 2;
+
+        let y =
+          bottom +
+          (availableHeight - displayHeight) / 2;
+
+        // Preserve the original document's rotation.
+        if (rotation === 90) {
+          y += displayHeight;
+        }
+
+        if (rotation === 180) {
+          x += displayWidth;
+          y += displayHeight;
+        }
+
+        if (rotation === 270) {
+          x += displayWidth;
+        }
+
+        // Place the actual document below its header.
+        annexPage.drawPage(embedded, {
+          x,
+          y,
+          width: box.width * scale,
+          height: box.height * scale,
+          rotate: degrees(-rotation),
+        });
+      }
     }
   }
 
