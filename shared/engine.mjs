@@ -11,7 +11,19 @@ export function rulePoints(item, answer, credit) {
   const values = {
     ...(answer?.values || {answer: answer?.answer}),
   };
+  // Saved credit claims do not depend on evidence completeness.
+  // evaluate() still applies category prerequisite locks.
+  if (credit && filled(values.claimedPoints)) {
+    const claimed = Number(values.claimedPoints);
 
+    return (
+      Number.isInteger(claimed) &&
+      claimed >= 0 &&
+      claimed <= item.maxPoints
+    )
+      ? claimed
+      : 0;
+  }
   const usesDocuments = documentOptions(item).length > 0;
 
   if (usesDocuments) {
