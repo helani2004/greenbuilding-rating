@@ -474,12 +474,6 @@ export async function makeReport(
       person.designation || 'Not provided',
     ]);
 
-      return [
-        name.trim(),
-        role.join('|').trim() || 'Not provided',
-      ];
-    });
-
   table(
     ['Name', 'Designation'],
     people.length
