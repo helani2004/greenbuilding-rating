@@ -83,7 +83,7 @@ test('published edits, signed evidence, and claims use the existing project and 
     const claimed = await call(claim, {action: 'claim', points: 1});
     assert.equal(claimed.status, 200, claimed.body?.error);
     assert.equal(claimed.body.answers['MN-C1'].values.claimedPoints, 1);
-    assert.equal(claimed.body.result.categories[0].credits[0].points, 0);
+    assert.equal(claimed.body.result.categories[0].credits[0].points, 1);
   } finally {
     globalThis.fetch = originalFetch;
     for (const key of ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_ANON_KEY']) {
