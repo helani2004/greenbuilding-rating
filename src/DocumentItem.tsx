@@ -276,21 +276,9 @@ export default function DocumentItem({
               value={claim ?? claimValue}
               disabled={locked || busy || project.deleting}
               onChange={setClaim}
-            />
-          ) : (
-            <span className="status">
-              {item.achieved
-                ? 'Prerequisite achieved'
-                : 'Prerequisite not achieved'}
-            </span>
-          )}
-
-          {claim !== null && (
-            <button
-              type="button"
-              className="secondary"
-              disabled={locked || busy || project.deleting}
-              onClick={async () => {
+              dirty={claim !== null}
+              saving={busy && claim !== null}
+              onCommit={async () => {
                 setBusy(true);
                 setError('');
 
@@ -302,10 +290,15 @@ export default function DocumentItem({
                   setBusy(false);
                 }
               }}
-            >
-              Save points
-            </button>
+            />
+          ) : (
+            <span className="status">
+              {item.achieved
+                ? 'Prerequisite achieved'
+                : 'Prerequisite not achieved'}
+            </span>
           )}
+
 
           <button
             type="button"
@@ -400,8 +393,12 @@ export default function DocumentItem({
                 setFile(event.target.files?.[0] || null)
               }
             />
-
-            {file && <small>{file.name}</small>}
+            
+            {file && (
+        <small className="upload-name" title={file.name}>
+          {file.name}
+        </small>
+      )}
           </label>
 
           <button
@@ -501,7 +498,7 @@ export default function DocumentItem({
         * Required evidence. Where alternative pathways
         are listed, complete the common evidence and one
         applicable pathway. Select your points within the maximum shown,
-        then save points or save the category. Required evidence and scoring rules still apply.
+        then save points or save the category. Contested points are your saved claim; document submission status is recorded separately.
       </small>
 
       {error && (
