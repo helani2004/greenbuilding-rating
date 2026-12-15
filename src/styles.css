@@ -322,3 +322,432 @@ textarea{display:block;width:100%;min-height:100px;border:1px solid #cdd8cc;bord
   clip-path: inset(50%);
   white-space: nowrap;
 }
+/* Assessment uploads */
+.document-panel {
+  padding: 28px;
+  border-radius: 16px;
+}
+
+.document-panel .item-head h3 {
+  margin: 6px 0 10px;
+}
+
+.document-panel .intent {
+  margin: 0 0 14px;
+  line-height: 1.65;
+}
+
+.document-panel .document-tools {
+  align-items: center;
+  gap: 8px;
+}
+
+.document-panel .actions {
+  margin: 18px 0;
+}
+
+.document-entry-grid {
+  grid-template-columns:
+    minmax(0, 2fr)
+    minmax(100px, .7fr)
+    minmax(0, 1.5fr)
+    auto;
+  align-items: start;
+  gap: 16px;
+}
+
+.document-entry-grid > label {
+  display: grid;
+  grid-template-rows: 20px 46px;
+  grid-auto-rows: auto;
+  align-content: start;
+  gap: 8px;
+  margin: 0;
+  line-height: 20px;
+}
+
+.document-entry-grid input,
+.document-entry-grid select {
+  height: 46px;
+  margin: 0;
+  border-radius: 8px;
+  font-weight: 400;
+}
+
+.document-entry-grid input[type="file"] {
+  padding: 6px;
+  font-size: 12px;
+  overflow: hidden;
+}
+
+.document-entry-grid input[type="file"]::file-selector-button {
+  height: 32px;
+  margin-right: 8px;
+  border: 0;
+  border-radius: 5px;
+  padding: 0 10px;
+  background: #e8f0e8;
+  color: #24563e;
+  cursor: pointer;
+}
+
+.document-entry-grid > button {
+  height: 46px;
+  margin: 28px 0 0;
+  align-self: start;
+}
+
+.document-entry-grid small {
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.document-entry-grid .upload-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Stable points control */
+.claim-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  position: relative;
+  padding: 8px 10px;
+  border: 1px solid #d9e4d9;
+  border-radius: 12px;
+  background: #f4f8f2;
+}
+
+.claim-control > label {
+  margin: 0;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.claim-stepper {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.claim-stepper button,
+.claim-commit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid #d9e4d9;
+  border-radius: 7px;
+  background: white;
+  color: #24563e;
+  font-size: 18px;
+}
+
+.claim-stepper input {
+  width: 44px;
+  height: 34px;
+  min-width: 0;
+  margin: 0;
+  padding: 4px;
+  text-align: center;
+  border: 0;
+  background: transparent;
+  font-size: 14px;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.claim-stepper input::-webkit-inner-spin-button,
+.claim-stepper input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.claim-maximum {
+  font-size: 12px;
+  color: #65786b;
+  white-space: nowrap;
+}
+
+.claim-commit {
+  width: 34px;
+  flex-shrink: 0;
+  font-size: 14px;
+}
+
+.claim-commit.is-pending {
+  background: #24563e;
+  border-color: #24563e;
+  color: white;
+}
+
+.claim-stepper button:disabled,
+.claim-commit:disabled {
+  opacity: .45;
+}
+
+.claim-stepper button:hover:not(:disabled) {
+  background: #e8f0e8;
+}
+
+.claim-control :focus-visible {
+  outline: 3px solid #9dc5ab;
+  outline-offset: 2px;
+}
+
+/* Report workspace */
+.report-builder.report {
+  border: 1px solid #dde6dc;
+  background: white;
+  padding: 30px;
+  border-radius: 18px;
+}
+
+.report-builder fieldset {
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.report-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 26px;
+}
+
+.report-top h2 {
+  margin: 6px 0 8px;
+  font-size: 25px;
+}
+
+.report-top p {
+  margin: 0;
+  font-size: 13px;
+}
+
+.report-top .report-kicker {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.8px;
+  color: #6e8a72;
+}
+
+.report-score {
+  flex-shrink: 0;
+  background: #edf4e8;
+  padding: 16px 20px;
+  border-radius: 12px;
+}
+
+.report-score strong {
+  display: block;
+  font-size: 27px;
+}
+
+.report-score span {
+  font-size: 14px;
+  font-weight: 400;
+  color: #6c7d72;
+}
+
+.report-score small {
+  font-size: 11px;
+  color: #617366;
+}
+
+.report-section {
+  padding: 24px;
+  border: 1px solid #e1e9df;
+  border-radius: 12px;
+  margin-top: 20px;
+  background: #fcfdfb;
+}
+
+.report-section h3 {
+  margin: 0 0 20px;
+  font-size: 16px;
+}
+
+.report-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.report-field {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+  font-size: 12px;
+}
+
+.report-builder .report-field input,
+.report-builder .report-field textarea {
+  width: 100%;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: white;
+  font-weight: 400;
+}
+
+.report-builder .report-field input {
+  height: 46px;
+}
+
+.report-introduction {
+  margin-top: 24px;
+}
+
+.report-builder .report-introduction textarea {
+  min-height: 220px;
+  line-height: 1.7;
+  resize: vertical;
+  font-weight: 400;
+}
+
+.report-count {
+  margin-top: 8px;
+  text-align: right;
+  font-size: 11px;
+  color: #7c8b7d;
+}
+
+.report-team-wrap {
+  margin-top: 20px;
+  overflow-x: auto;
+  border: 1px solid #dce6d9;
+  border-radius: 9px;
+  background: white;
+}
+
+.report-team-table {
+  width: 100%;
+  min-width: 500px;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.report-team-table th {
+  position: relative;
+  padding: 12px;
+  background: #eef4ea;
+  font-size: 12px;
+  color: #496650;
+}
+
+.report-team-table th:last-child {
+  width: 60px;
+}
+
+.report-team-table td {
+  padding: 10px 12px;
+  border-top: 1px solid #e7ede4;
+  vertical-align: middle;
+}
+
+.report-team-table input {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 7px;
+}
+
+.team-remove {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: #faf0eb;
+  color: #a25e48;
+  font-size: 22px;
+}
+
+.team-add {
+  margin-top: 14px;
+}
+
+.report-footer {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-top: 24px;
+  margin-top: 24px;
+  border-top: 1px solid #e2e9df;
+}
+
+.report-feedback {
+  min-height: 46px;
+  margin-top: 12px;
+}
+
+.report-feedback p {
+  margin: 0;
+  font-size: 12px;
+}
+
+@media (max-width: 1200px) {
+  .document-entry-grid {
+    grid-template-columns:
+      minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .report-grid {
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  .report-builder.report,
+  .document-panel {
+    padding: 18px;
+  }
+
+  .report-section {
+    padding: 16px;
+  }
+
+  .report-top {
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .report-grid,
+  .document-entry-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .document-entry-grid > button {
+    margin-top: 0;
+  }
+
+  .document-panel .document-tools {
+    margin-left: 0;
+  }
+
+  .claim-control {
+    flex-wrap: wrap;
+  }
+
+  .claim-control > label {
+    flex-basis: 100%;
+  }
+
+  .report-footer > button {
+    width: 100%;
+  }
+}
