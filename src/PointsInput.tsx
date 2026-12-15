@@ -6,6 +6,9 @@ type Props = {
   disabled?: boolean;
   compact?: boolean;
   onChange: (value: string) => void;
+  onCommit?: () => void;
+  dirty?: boolean;
+  saving?: boolean;
 };
 
 export default function PointsInput({
@@ -14,12 +17,17 @@ export default function PointsInput({
   disabled,
   compact = false,
   onChange,
+  onCommit,
+  dirty = false,
+  saving = false,
 }: Props) {
   const id = useId();
   const number = value === '' ? 0 : Number(value);
 
   function step(delta: number) {
-    const current = Number.isFinite(number) ? number : 0;
+    const current = Number.isFinite(number)
+      ? number
+      : 0;
 
     onChange(
       String(Math.max(0, Math.min(max, current + delta)))
@@ -29,58 +37,94 @@ export default function PointsInput({
   return (
     <div
       className={
-        compact
-          ? 'points-control points-control--compact'
-          : 'points-control'
+        'claim-control' +
+        (compact ? ' claim-control--compact' : '')
       }
     >
-      <label htmlFor={id}>
-        {compact ? 'Points contested' : 'Points to claim'}
-      </label>
+      <label htmlFor={id}>Points contested</label>
 
-      <div className="points-stepper">
+      <div className="claim-stepper">
+        <button
+          type="button"
+          aria-label="Decrease points"
+          disabled={disabled || number <= 0}
+          onClick={() => step(-1)}
+        >
+          −
+        </button>
+
         <input
           id={id}
           type="number"
           min={0}
           max={max}
           step={1}
-          disabled={disabled}
           value={value}
+          disabled={disabled}
           aria-describedby={id + '-limit'}
-          onChange={event => onChange(event.target.value)}
+          onChange={event =>
+            onChange(event.target.value)
+          }
         />
 
-        <div className="points-arrows">
-          <button
-            type="button"
-            disabled={disabled || number >= max}
-            aria-label="Increase points"
-            onClick={() => step(1)}
-          >
-            ▲
-          </button>
-
-          <button
-            type="button"
-            disabled={disabled || number <= 0}
-            aria-label="Decrease points"
-            onClick={() => step(-1)}
-          >
-            ▼
-          </button>
-        </div>
+        <button
+          type="button"
+          aria-label="Increase points"
+          disabled={disabled || number >= max}
+          onClick={() => step(1)}
+        >
+          +
+        </button>
       </div>
 
-      {compact && (
-        <span className="points-maximum">/ {max}</span>
+      <span className="claim-maximum">/ {max}</span>
+
+      {onCommit && (
+        <button
+          type="button"
+          className={
+            'claim-commit' +
+            (dirty ? ' is-pending' : '')
+          }
+          disabled={disabled || !dirty || saving}
+          onClick={onCommit}
+          title={
+            saving
+              ? 'Saving points'
+              : dirty
+                ? 'Save points'
+                : 'Points saved'
+          }
+          aria-label={
+            saving
+              ? 'Saving points'
+              : dirty
+                ? 'Save points'
+                : 'Points saved'
+          }
+        >
+          {saving ? '…' : (
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              aria-hidden="true"
+            >
+              <path d="m5 12 4 4L19 6"/>
+            </svg>
+          )}
+        </button>
       )}
 
       <small
+        className="points-limit-hidden"
         id={id + '-limit'}
-        className={compact ? 'points-limit-hidden' : undefined}
       >
-        0–{max} points · whole numbers only
+        Whole numbers from 0 to {max}.
+        {dirty ? ' Unsaved points.' : ''}
       </small>
     </div>
   );
