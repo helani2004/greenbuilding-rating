@@ -1415,7 +1415,11 @@ if (method === 'DELETE' && deleteProjectMatch) {
               ([key, value]) =>
                 !allowed.includes(key) ||
                 typeof value !== 'string' ||
-                value.length > 500
+                value.length > (
+                  ['introduction', 'greenConsultants'].includes(key)
+                  ? 10000
+                  : 500
+                )
             )
           ) {
             fail('Invalid report details.');
