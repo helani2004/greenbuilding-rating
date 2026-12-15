@@ -35,7 +35,12 @@ async function load() {
   } catch (error) {
     setError((error as Error).message);
   }
-}useEffect(()=>{void load();},[]);
+}useEffect(()=>{void load();},[]);useEffect(() => {
+  window.scrollTo({
+    top: 0,
+    behavior: 'smooth',
+  });
+}, [category]);
 function navigate(fn:()=>void){if(dirtyRef.current&&!window.confirm('There are unsaved changes. Discard them and continue?'))return;dirtyRef.current=false;fn();}
 function update(p:D){setProject(p);setProjects(old=>[p,...old.filter(x=>x.id!==p.id)]);}
 async function deleteProject(p: D) {
